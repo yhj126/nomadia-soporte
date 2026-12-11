@@ -2,6 +2,12 @@
 
 Herramienta interna para repartir los correos de las agencias entre cuatro equipos. El administrador revisa la bandeja y los responsables trabajan desde su kanban. El repositorio incluye los 50 correos ficticios originales, sin etiquetas añadidas.
 
+## Demo en producción
+
+[Abre la mesa de soporte en Vercel](https://nomadia-soporte-red.vercel.app). Usa `admin@nomadia.example` y la contraseña de demostración `Nomadia-Demo-2026!` para ver la bandeja completa. Las credenciales de los responsables están en **Cuentas de demostración**.
+
+La instancia alojada en Supabase contiene los 50 tickets con las propuestas de Qwen3 14B, sus motivos y sus niveles de confianza originales. Se comprobó el acceso desde la aplicación publicada con los cinco perfiles. Las altas nuevas usan Vercel AI Gateway y requieren crédito habilitado en el equipo de Vercel. Si el proveedor rechaza una llamada, el ticket se conserva para su reintento.
+
 ## Probar la copia de este Mac
 
 Abre [la mesa de soporte local](http://127.0.0.1:3000), escoge «Administración» en el selector de demostración y pulsa «Entrar». Desde la bandeja puedes leer un correo, ver qué equipo eligió el modelo y corregir la categoría. Cierra la sesión y entra con un responsable para ver su tablero.

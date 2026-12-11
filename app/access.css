@@ -1,0 +1,45 @@
+body { font-family: "Inter Variable", Inter, Arial, sans-serif; color: #172a26; }
+.access { min-height: 100svh; padding: 18px; display: grid; grid-template-columns: minmax(0, .98fr) minmax(0, 1fr); background: #f9faf7; }
+.access-cover { min-height: 640px; overflow: hidden; border-radius: 17px; padding: clamp(24px, 4vw, 64px); position: relative; display: flex; flex-direction: column; justify-content: space-between; color: #fff; background: linear-gradient(180deg,rgba(8,29,25,.37),transparent 30%,rgba(12,34,28,.02) 46%,rgba(7,28,21,.76)), url('/costa.webp') center 53% / cover, #204738; }
+.access-brand { display: flex; align-items: center; gap: 12px; font-size: 30px; line-height: 1; font-weight: 680; letter-spacing: -.075em; }
+.access-caption p { margin: 0 0 15px; font-size: 15px; font-weight: 500; letter-spacing: .01em; }
+.access-caption h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(63px, 7vw, 120px); line-height: .96; letter-spacing: -.06em; }
+.access-caption em { color: #e3f2cf; font-weight: 400; }
+.access-rule { display: block; width: 40px; height: 2px; margin-bottom: 24px; background: #cfebae; }
+.access-form-side { display: grid; place-items: center; padding: 40px clamp(16px,5vw,80px); }
+.access-form-wrap { max-width: 370px; width: 100%; }
+.access-form-wrap h2 { font-size: clamp(30px,3vw,44px); font-weight: 610; line-height: 1.08; letter-spacing: -.061em; margin: 0 0 13px; }
+.access-form-wrap > p { font-size: 14px; color: #54645d; line-height: 1.6; margin: 0 0 35px; }
+.access-form, .access-demo { display: grid; }
+.access-form label, .access-demo label { font-size: 13px; font-weight: 590; margin: 0 0 8px; }
+.access-form input, .access-demo select { min-width: 0; width: 100%; border: 1px solid #becbc0; border-radius: 8px; background: #fff; color: #192f26; font: inherit; font-size: 15px; height: 48px; padding: 0 13px; }
+.access-form input { margin-bottom: 21px; }
+.access-form input::placeholder { color: #79857e; }
+.access-form button, .service-message button { border: 0; background: #195548; color: white; font: inherit; font-size: 15px; font-weight: 600; border-radius: 8px; min-height: 49px; cursor: pointer; }
+.access-form button { margin-top: 5px; display: flex; align-items: center; justify-content: space-between; padding-inline: 18px; }
+.access-form button span { font-size: 21px; font-weight: 400; }
+.access-form button:disabled { background: #677c70; cursor: default; }
+.access-form button:not(:disabled):hover, .service-message button:hover { background: #103c32; }
+.access :is(input,button,select):focus-visible { outline: 3px solid #4d9886; outline-offset: 3px; }
+.access-form .access-feedback { color: #892f23; font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+.access-demo, .setup-note { border-top: 1px solid #d5ded4; padding-top: 21px; margin-top: 25px; }
+.access-demo label { color: #53665b; font-size: 12px; }
+.access-demo select { font-size: 14px; height: 43px; background: #f1f5ef; }
+.setup-note { font-size: 13px; line-height: 1.5; color: #4a6055; }
+.setup-note p { margin: 5px 0 0; }
+.service-message { margin: 14vh auto; width: min(440px, 86vw); line-height: 1.5; }
+.service-message h1 { font-size: 30px; letter-spacing: -.05em; }
+.service-message button { padding: 0 18px; }
+@media (max-width: 720px) {
+  .access { grid-template-columns: 1fr; display: flex; flex-direction: column; padding: 10px; }
+  .access-cover { min-height: 215px; padding: 23px; border-radius: 12px; background-position: center 47%; }
+  .access-brand { font-size: 24px; }
+  .access-brand .brand-mark { scale: .8; transform-origin: left center; margin-right: -6px; }
+  .access-caption h1 { font-size: 48px; }
+  .access-caption h1 br { display: none; }
+  .access-caption em::before { content: " "; }
+  .access-rule { display: none; }
+  .access-caption p { margin-bottom: 8px; font-size: 12px; }
+  .access-form-side { padding: 37px 20px; flex: 1; }
+  .access-form-wrap > p { margin-bottom: 24px; }
+}

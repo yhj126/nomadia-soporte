@@ -1,4 +1,5 @@
-import { createClient, type User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
+import { createServiceClient } from "../lib/supabase-config";
 
 const demoAccounts = [
   { email: "admin@nomadia.example", name: "Administración", role: "admin" },
@@ -16,9 +17,7 @@ function required(name: string) {
 
 async function provision() {
   const password = required("DEMO_PASSWORD");
-  const supabase = createClient(required("NEXT_PUBLIC_SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const supabase = createServiceClient();
 
   async function loadUsers() {
     const users = new Map<string, User>();

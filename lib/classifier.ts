@@ -36,10 +36,25 @@ function localOllamaModel() {
 }
 
 export async function classifyEmail(email: { subject: string; body: string }) {
-  const provider = z.enum(["openai", "ollama"]).parse(process.env.LLM_PROVIDER || "openai");
+  const provider = z.enum(["gateway", "openai", "ollama"]).parse(
+    process.env.LLM_PROVIDER || (process.env.VERCEL === "1" ? "gateway" : "openai"),
+  );
   const local = provider === "ollama";
+  const modelName = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+  let model;
+  switch (provider) {
+    case "gateway":
+      model = `openai/${modelName}`;
+      break;
+    case "openai":
+      model = openai(modelName);
+      break;
+    case "ollama":
+      model = localOllamaModel();
+      break;
+  }
   const { output } = await generateText({
-    model: local ? localOllamaModel() : openai(process.env.OPENAI_MODEL || "gpt-4.1-mini"),
+    model,
     output: Output.object({ name: "support_ticket", schema: modelOutput }),
     system,
     prompt: JSON.stringify({ subject: email.subject, body: email.body }),

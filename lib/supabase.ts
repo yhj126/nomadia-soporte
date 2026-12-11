@@ -1,17 +1,20 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { authConfig } from "./supabase-config";
+export { createServiceClient as serviceClient } from "./supabase-config";
 
 export function hasAuthConfig() {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  return Boolean(authConfig());
 }
 
 export async function sessionClient() {
   const jar = await cookies();
+  const config = authConfig();
+  if (!config) throw new Error("Falta configurar el acceso público de Supabase.");
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    config.url,
+    config.key,
     {
       cookies: {
         getAll: () => jar.getAll(),
@@ -26,13 +29,4 @@ export async function sessionClient() {
       },
     },
   );
-}
-
-export function serviceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Falta configurar el acceso de servicio de Supabase.");
-  return createClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-  });
 }

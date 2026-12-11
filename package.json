@@ -1,0 +1,33 @@
+{
+  "name": "nomadia-soporte",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "seed:users": "tsx --env-file-if-exists=.env.local scripts/seed-users.ts",
+    "import:emails": "tsx --env-file-if-exists=.env.local scripts/import-emails.ts"
+  },
+  "engines": { "node": ">=22.13.0" },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.0.0",
+    "ai": "^6.0.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "~5.9.3"
+  }
+}

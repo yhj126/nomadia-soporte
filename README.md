@@ -4,9 +4,17 @@ Herramienta interna para repartir los correos de las agencias entre cuatro equip
 
 ## Demo en producción
 
-[Abre la mesa de soporte en Vercel](https://nomadia-soporte-red.vercel.app). Usa `admin@nomadia.example` y la contraseña de demostración `Nomadia-Demo-2026!` para ver la bandeja completa. Las credenciales de los responsables están en **Cuentas de demostración**.
+[Abre la mesa de soporte en Vercel](https://nomadia-soporte-red.vercel.app). Usa `admin@nomadia.example` y la contraseña de demostración `Nomadia-Demo-2026!` para ver la bandeja completa. Las credenciales de los responsables están en [Cuentas de demostración](#cuentas-de-demostración).
 
 La demo contiene los 50 correos ya clasificados y asignados. Se comprobó el acceso desde la aplicación publicada con los cinco perfiles.
+
+## Cómo utilicé la IA
+
+Utilicé Codex para desarrollar la aplicación en Next.js y TypeScript, escribir la migración de Supabase y preparar el prompt y el esquema de respuesta. También lo usé para probar qué sucede cuando se repite una importación, falla el modelo o un responsable mueve un ticket mientras el administrador lo reasigna.
+
+Una de las pruebas consistió en crear un ticket manual en local, corregir su categoría desde administración y abrirlo con la cuenta del nuevo responsable. Tras recargar, se comprobó que la propuesta original seguía visible, que el cambio de estado persistía y que el responsable anterior había perdido el acceso. La imagen de la pantalla de inicio de sesión también se generó con IA.
+
+En la aplicación, el modelo propone una categoría, una confianza y un motivo. La base de datos se encarga de asignar el responsable y aplicar los permisos. Así, una instrucción incluida en un correo no puede cambiar directamente el estado de un ticket ni decidir quién tiene acceso.
 
 ## Proveedor y modelo
 
@@ -18,11 +26,11 @@ La importación, el alta manual y los reintentos llaman a la misma función, [`c
 
 **Estado de la demo.** El 13 de diciembre de 2026, AI Gateway devolvió HTTP 403 al clasificar un mensaje de prueba y solicitó vincular una tarjeta para habilitar el crédito gratuito del equipo. Mientras esté pendiente, las altas se guardan como «Sin clasificar». El administrador puede reintentarlas desde el detalle tras activar el servicio.
 
-## Probar la copia de este Mac
+## Arrancar una instalación local ya configurada
 
 Abre [la mesa de soporte local](http://127.0.0.1:3000), escoge «Administración» en el selector de demostración y pulsa «Entrar». Desde la bandeja puedes leer un correo, ver qué equipo eligió el modelo y corregir la categoría. Cierra la sesión y entra con un responsable para ver su tablero.
 
-La aplicación usa Supabase local en Docker y Qwen3 14B en Ollama. Si reinicias el Mac, arranca Docker Desktop. Desde la raíz de este repositorio puedes reanudar los servicios con estos comandos:
+La configuración local utilizada para la prueba combina Supabase en Docker y Qwen3 14B en Ollama. Si acabas de clonar el repositorio, sigue primero los pasos de [instalación](#preparar-otra-instalación). Para reanudar los servicios, inicia Docker y ejecuta estos comandos desde la raíz del proyecto:
 
 ```sh
 bash supabase/start-local.sh
@@ -32,7 +40,7 @@ OLLAMA_HOST=127.0.0.1:11556 OLLAMA_NO_CLOUD=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_
 npm run dev -- --hostname 127.0.0.1
 ```
 
-La API local de Supabase escucha en el puerto 55321 y Postgres en el 55322. El archivo `.env.local` de esta copia contiene su configuración. Para detener Supabase conservando el volumen, ejecuta `npx supabase@3.6.0 stop` desde el proyecto.
+La API local de Supabase escucha en el puerto 55321 y Postgres en el 55322. La configuración de cada instalación se guarda en `.env.local`. Para detener Supabase conservando el volumen, ejecuta `npx supabase@3.6.0 stop` desde el proyecto.
 
 ## Preparar otra instalación
 
@@ -110,8 +118,6 @@ npm run import:emails -- --check
 
 En esta copia se importaron y clasificaron los 50 correos con Qwen3 14B. La segunda ejecución encontró los mismos 50 tickets ya clasificados. Se cotejaron los campos del correo y las fechas con el archivo original. Al iniciar sesión, administración vio 50, Lucía vio 20, Marc vio 12, Irene vio 8 y Dani vio 10. Estos recuentos describen la distribución de este modelo.
 
-La prueba de navegador creó un ticket manual, comprobó su clasificación, corrigió la categoría y movió el ticket desde el tablero del nuevo responsable. Tras recargar, el cambio de estado persistía, la propuesta inicial seguía visible y el responsable anterior había perdido el acceso. El ticket temporal se retiró al terminar. También se probaron en PostgreSQL las importaciones y decisiones de clasificación simultáneas. Las rutas de error del proveedor y de salida inválida se comprobaron con respuestas simuladas.
+En PostgreSQL se probaron dos importaciones simultáneas del mismo correo, dos clasificaciones concurrentes y un cambio de estado solicitado por el responsable anterior mientras se corregía la categoría. Las rutas de error del proveedor y de salida inválida se comprobaron con respuestas simuladas.
 
 Los filtros y el kanban se actualizan después de cada operación y al recargar la página. La primera versión deja fuera las notificaciones en tiempo real y un panel de precisión del modelo. Con etiquetas de referencia se podrían medir los aciertos por categoría y evaluar por separado los correos ambiguos y multilingües. Para un volumen mayor, movería los filtros y la paginación de pantalla al servidor.
-
-Se usó Codex para implementar la aplicación, la migración, el clasificador, la interfaz y las verificaciones locales. La imagen de la pantalla de acceso se generó para este proyecto.

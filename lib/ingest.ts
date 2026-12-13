@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { LoadAPIKeyError, LoadSettingError, NoObjectGeneratedError, NoOutputGeneratedError } from "ai";
 import { z } from "zod";
 import { classifyEmail } from "./classifier";
 
@@ -26,7 +27,25 @@ type SavedTicket = {
 };
 
 const ticketFields = "id,subject,body,category_id,model_category_id";
-type Result = { id: string; state: "classified" | "unclassified" | "already_classified" };
+type Result =
+  | { id: string; state: "classified" | "already_classified" }
+  | { id: string; state: "unclassified"; issue: string };
+
+// Los errores del SDK pueden incluir credenciales, el correo o la respuesta completa.
+function classificationIssue(error: unknown): string {
+  const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
+  if (LoadAPIKeyError.isInstance(error) || LoadSettingError.isInstance(error) || status === 401 || status === 403) {
+    return "Revisa las credenciales y los permisos del servicio de IA.";
+  }
+  if (status === 429) return "El servicio de IA ha alcanzado su límite de solicitudes. Reinténtalo más tarde.";
+  if (status === 408 || status === 504 || (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name))) {
+    return "El servicio de IA ha tardado demasiado en responder. Vuelve a intentarlo.";
+  }
+  if (NoObjectGeneratedError.isInstance(error) || NoOutputGeneratedError.isInstance(error) || error instanceof z.ZodError) {
+    return "La respuesta del modelo no cumple el formato de clasificación. Vuelve a intentarlo.";
+  }
+  return "Falló la comunicación con el servicio de IA. Vuelve a intentarlo en unos instantes.";
+}
 
 async function classifySavedTicket(db: SupabaseClient, ticket: SavedTicket): Promise<Result> {
   const { id } = ticket;
@@ -38,9 +57,9 @@ async function classifySavedTicket(db: SupabaseClient, ticket: SavedTicket): Pro
   try {
     prediction = await classifyEmail(ticket);
   } catch (error) {
-    // Los mensajes de error del proveedor pueden contener fragmentos del correo.
-    console.warn("Clasificación pendiente", id, error instanceof Error ? error.name : "Error");
-    return { id, state: "unclassified" };
+    const issue = classificationIssue(error);
+    console.warn("Clasificación pendiente", id, issue);
+    return { id, state: "unclassified", issue };
   }
 
   // El primer resultado confirmado gana, incluso ante importaciones y reintentos simultáneos.
@@ -55,7 +74,7 @@ async function classifySavedTicket(db: SupabaseClient, ticket: SavedTicket): Pro
   if (error) {
     // El ticket ya existe. Se puede recuperar por ID sin repetir el alta manual.
     console.warn("Clasificación sin confirmar", id, error.code);
-    return { id, state: "unclassified" };
+    return { id, state: "unclassified", issue: "No se pudo guardar la clasificación en la base de datos. Reinténtalo desde el ticket." };
   }
   return { id, state: data ? "classified" : "already_classified" };
 }

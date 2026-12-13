@@ -1,14 +1,16 @@
+import { groq } from "@ai-sdk/groq";
 import { createOpenAI, openai } from "@ai-sdk/openai";
-import { generateText, Output } from "ai";
+import { generateText, LoadSettingError, Output } from "ai";
 import { z } from "zod";
 
 const modelOutput = z.strictObject({
   category: z.enum(["reservas", "facturacion", "destino", "tecnico"]),
-  confidence: z.number().min(0).max(1),
+  confidence: z.number().describe("Confianza de 0 a 1"),
   reason: z.string().describe("Una frase breve en español que identifica la acción necesaria."),
 });
 
 export const classificationSchema = modelOutput.extend({
+  confidence: z.number().min(0).max(1),
   reason: z.string().trim().min(1).max(320),
 });
 
@@ -36,33 +38,34 @@ function localOllamaModel() {
 }
 
 export async function classifyEmail(email: { subject: string; body: string }) {
-  const provider = z.enum(["gateway", "openai", "ollama"]).parse(
-    process.env.LLM_PROVIDER || (process.env.VERCEL === "1" ? "gateway" : "openai"),
-  );
+  const provider = process.env.LLM_PROVIDER || "groq";
   const local = provider === "ollama";
-  const modelName = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   let model;
   switch (provider) {
-    case "gateway":
-      model = `openai/${modelName}`;
+    case "groq":
+      model = groq("openai/gpt-oss-20b");
       break;
     case "openai":
-      model = openai(modelName);
+      model = openai(process.env.OPENAI_MODEL || "gpt-4.1-mini");
       break;
     case "ollama":
       model = localOllamaModel();
       break;
+    default:
+      throw new LoadSettingError({ message: "Proveedor de IA no válido" });
   }
   const { output } = await generateText({
     model,
     output: Output.object({ name: "support_ticket", schema: modelOutput }),
     system,
     prompt: JSON.stringify({ subject: email.subject, body: email.body }),
-    maxOutputTokens: 240,
+    maxOutputTokens: provider === "groq" ? 1024 : 240,
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(local ? 90_000 : 20_000),
-    temperature: local ? 0 : undefined,
-    providerOptions: { openai: local ? { reasoningEffort: "none" } : { store: false } },
+    temperature: provider === "openai" ? undefined : 0,
+    providerOptions: provider === "groq"
+      ? { groq: { reasoningEffort: "low", strictJsonSchema: true } }
+      : { openai: local ? { reasoningEffort: "none" } : { store: false } },
   });
   return classificationSchema.parse(output);
 }

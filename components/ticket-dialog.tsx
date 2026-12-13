@@ -62,10 +62,10 @@ type ActionFormProps = {
   heading?: string;
   children?: ReactNode;
   label: string;
-  onSuccess?: (message: string) => void;
+  onSaved?: (result: ActionResult) => void;
 };
 
-function ActionForm({ action, heading, children, label, onSuccess }: ActionFormProps) {
+function ActionForm({ action, heading, children, label, onSaved }: ActionFormProps) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<ActionResult | null>(null);
@@ -79,13 +79,13 @@ function ActionForm({ action, heading, children, label, onSuccess }: ActionFormP
     setPending(true);
     try {
       const result = await action(data);
-      setFeedback(result);
-      if (result.ok) {
+      if (result.ok || result.pendingTicketId) {
         router.refresh();
-        onSuccess?.(result.message);
+        if (onSaved) return onSaved(result);
       }
+      setFeedback(result);
     } catch {
-      setFeedback({ ok: false, message: "No se pudo completar la operación. Vuelve a intentarlo." });
+      setFeedback({ ok: false, message: "No se pudo confirmar la operación. Comprueba la bandeja antes de reintentar." });
     } finally {
       sending.current = false;
       setPending(false);
@@ -101,10 +101,10 @@ function ActionForm({ action, heading, children, label, onSuccess }: ActionFormP
   </form>;
 }
 
-export function NewTicket({ onClose, onCreated }: { onClose: () => void; onCreated: (message: string) => void }) {
+export function NewTicket({ onClose, onCreated }: { onClose: () => void; onCreated: (result: ActionResult) => void }) {
   return <Modal title="Crear ticket" onClose={onClose}>
     <div className="modal-content">
-      <ActionForm action={createTicket} label="Crear y clasificar" onSuccess={onCreated}>
+      <ActionForm action={createTicket} label="Crear y clasificar" onSaved={onCreated}>
         <label>Nombre del remitente <small>(opcional)</small><input name="from_name" autoComplete="off" maxLength={200} /></label>
         <label>Correo del remitente<input name="from_email" type="email" autoComplete="off" required maxLength={320} /></label>
         <label>Asunto<input name="subject" required maxLength={500} /></label>
@@ -119,6 +119,7 @@ type TicketDetailProps = {
 };
 
 export function TicketDetail({ ticket, categories, owner, isAdmin, onClose }: TicketDetailProps) {
+  const [retryMessage, setRetryMessage] = useState("");
   const categoryName = (id: string | null) => categories.find((item) => item.id === id)?.name;
   return <Modal title={ticket.subject} onClose={onClose}>
     <div className="modal-content">
@@ -126,6 +127,12 @@ export function TicketDetail({ ticket, categories, owner, isAdmin, onClose }: Ti
         <span className="ref-label">{ticket.source_id || "Alta manual"}</span>
         <StatusPill status={ticket.status} />
       </div>
+      {retryMessage && <p className="form-success" role="status">{retryMessage}</p>}
+      {isAdmin && !ticket.category_id && !retryMessage && <div className="detail-action">
+        <ActionForm action={retryTicket} label="Reintentar clasificación" onSaved={(result) => setRetryMessage(result.message)}>
+          <input type="hidden" name="id" value={ticket.id} />
+        </ActionForm>
+      </div>}
       <dl className="mail-meta">
         <div><dt>De</dt><dd>{ticket.from_name && ticket.from_name !== ticket.from_email && <strong>{ticket.from_name} </strong>}<span>{ticket.from_email}</span></dd></div>
         <div><dt>Recibido</dt><dd>{receivedDate(ticket.received_at, true)}</dd></div>
@@ -141,11 +148,8 @@ export function TicketDetail({ ticket, categories, owner, isAdmin, onClose }: Ti
           {ticket.reason && <div className="wide"><dt>Motivo del modelo</dt><dd>{ticket.reason}</dd></div>}
         </dl>
       </section>
-      {isAdmin ? <>
-        {!ticket.category_id && <div className="detail-action"><ActionForm action={retryTicket} label="Reintentar clasificación">
-          <input type="hidden" name="id" value={ticket.id} />
-        </ActionForm></div>}
-        {ticket.model_category_id && categories.length > 0 && <div className="detail-action">
+      {isAdmin ? (
+        ticket.model_category_id && categories.length > 0 && <div className="detail-action">
           <ActionForm action={correctCategory} label="Guardar categoría">
             <input type="hidden" name="id" value={ticket.id} />
             <label>Corregir categoría<select aria-label="Corregir categoría" name="category_id" defaultValue={ticket.category_id || ""} key={ticket.category_id} required>
@@ -153,8 +157,8 @@ export function TicketDetail({ ticket, categories, owner, isAdmin, onClose }: Ti
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select></label>
           </ActionForm>
-        </div>}
-      </> : <div className="detail-action">
+        </div>
+      ) : <div className="detail-action">
         <ActionForm action={changeStatus} label="Guardar estado">
           <input type="hidden" name="id" value={ticket.id} />
           <label>Mover ticket a<select aria-label="Mover ticket a" name="status" defaultValue={ticket.status} key={ticket.status}>

@@ -22,9 +22,9 @@ La importación, el alta manual y los reintentos llaman a la misma función, [`c
 
 **Lote de 50 correos · Qwen3 14B con Ollama.** Elegí `qwen3:14b` por su capacidad multilingüe y porque podía ejecutarlo en el equipo disponible. Ollama permitió procesar todo el lote localmente, sin enviar los correos a una API externa durante la clasificación ni pagar por llamada. El adaptador `@ai-sdk/openai` apunta a la API compatible de Ollama. Al trasladar los tickets a Supabase se conservaron las predicciones, la confianza y los motivos originales. [Qwen3 14B](https://ollama.com/library/qwen3:14b) · [API de Ollama](https://docs.ollama.com/api/openai-compatibility)
 
-**Altas y reintentos en Vercel · GPT-4.1 mini de OpenAI mediante AI Gateway.** Elegí `openai/gpt-4.1-mini` porque la tarea consiste en escoger entre cuatro equipos y justificar la decisión en una frase. El modelo admite respuestas estructuradas y permite mantener bajo el coste por correo. AI Gateway utiliza la identidad del despliegue (OIDC), de modo que la aplicación puede llamar al modelo sin depender de un ordenador local ni guardar una clave de OpenAI en Vercel. [Modelo](https://vercel.com/ai-gateway/models/openai/gpt-4.1-mini) · [Autenticación con OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok)
+**Altas y reintentos en Vercel · GPT-OSS 20B en Groq.** En la primera versión, AI Gateway devolvía un 403 al crear tickets. Cambié el proveedor del Vercel AI SDK a [`@ai-sdk/groq`](https://ai-sdk.dev/providers/ai-sdk-providers/groq) para llamar directamente a Groq desde el servidor. Elegí `openai/gpt-oss-20b` porque admite [respuestas JSON con esquema estricto](https://console.groq.com/docs/structured-outputs) y el [plan gratuito](https://console.groq.com/docs/rate-limits) permite probar la aplicación sin mantener Ollama encendido. El prefijo `openai/` forma parte del nombre del modelo en Groq. El adaptador solo necesita la clave de Groq.
 
-**Estado de la demo.** El 13 de diciembre de 2026, AI Gateway devolvió HTTP 403 al clasificar un mensaje de prueba y solicitó vincular una tarjeta para habilitar el crédito gratuito del equipo. Mientras esté pendiente, las altas se guardan como «Sin clasificar». El administrador puede reintentarlas desde el detalle tras activar el servicio.
+**Si la clasificación falla**, se conserva el correo y se muestra un aviso con el motivo y un acceso directo al ticket. Desde su detalle se puede pulsar «Reintentar clasificación». El reintento reutiliza el identificador original y respeta las clasificaciones ya guardadas. Los avisos distinguen problemas de permisos, límite de solicitudes, tiempo de espera, respuesta inválida y errores al guardar. Se omiten el contenido del correo y la respuesta interna del proveedor en los registros de error.
 
 ## Arrancar una instalación local ya configurada
 
@@ -53,7 +53,7 @@ cp -n .env.example .env.local
 
 1. **Prepara la base de datos.** En local, ejecuta `bash supabase/start-local.sh`. La CLI aplica la migración al crear la base de datos. Para una instancia alojada, aplica el SQL de `supabase/migrations/` desde su editor, o vincula el proyecto con Supabase CLI y ejecuta `supabase db push`.
 2. **Configura el entorno.** Indica en `.env.local` la URL de la instancia, su clave pública y su clave de servicio. Esta última la utilizan exclusivamente los scripts y las operaciones de servidor autorizadas. Para la demo, conserva el valor de `DEMO_PASSWORD` del ejemplo. Las claves de la instancia local se pueden consultar con `npx supabase@3.6.0 status`.
-3. **Elige el modelo.** Para reproducir la importación original, instala `qwen3:14b`, inicia Ollama y define `LLM_PROVIDER=ollama` y `OLLAMA_PORT=11556`. El puerto debe coincidir con el del servidor de Ollama. Para usar OpenAI directamente, configura `LLM_PROVIDER=openai` y `OPENAI_API_KEY`.
+3. **Elige el modelo.** Por defecto se usa Groq. Guarda `GROQ_API_KEY` en `.env.local` para probarlo. Para reproducir la importación original, instala `qwen3:14b`, inicia Ollama y define `LLM_PROVIDER=ollama` y `OLLAMA_PORT=11556`. El puerto debe coincidir con el del servidor de Ollama. Para usar OpenAI directamente, configura `LLM_PROVIDER=openai` y `OPENAI_API_KEY`.
 4. **Crea las cuentas e importa el lote.**
 
 ```sh
@@ -99,7 +99,7 @@ Los correos ambiguos o breves reciben una predicción con menor confianza cuando
 1. Vincula un proyecto Next.js de tu equipo con `vercel link`. Desde su directorio instala Supabase con `vercel integration add supabase --environment production --no-env-pull`, seleccionando el plan de evaluación. También puedes conectar un proyecto Supabase existente. [Despliegue con CLI](https://vercel.com/docs/projects/deploy-from-cli) · [Integración de Supabase](https://vercel.com/marketplace/supabase)
 2. La integración proporciona la URL, la clave pública y la clave privada. La aplicación reconoce `NEXT_PUBLIC_SUPABASE_URL` o `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` o `SUPABASE_PUBLISHABLE_KEY`, y `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`. Solo los procesos de servidor y los scripts de administración utilizan la clave privada.
 3. Aplica la migración SQL y ejecuta `npm run seed:users` apuntando a la instancia de evaluación con su URL, su clave privada y la contraseña de demo. Si partes de cero, ejecuta allí también la importación con un proveedor configurado. Si el lote ya se clasificó, sigue el procedimiento de traslado de abajo.
-4. Con `VERCEL=1`, dejar `LLM_PROVIDER` vacío equivale a usar `LLM_PROVIDER=gateway`. Esta opción requiere crédito habilitado en AI Gateway. Para llamar a OpenAI directamente desde Vercel, configura `LLM_PROVIDER=openai` y guarda `OPENAI_API_KEY` como secreto del servidor. Ambas opciones admiten `OPENAI_MODEL` y usan `gpt-4.1-mini` por defecto.
+4. Genera una clave en [Groq Console](https://console.groq.com/keys) y guárdala en Vercel como secreto `GROQ_API_KEY` para el entorno Production. Deja `LLM_PROVIDER` vacío o escribe `groq`. Después de modificar los secretos, vuelve a desplegar la aplicación.
 5. Ejecuta `vercel deploy --prod`, configura la URL publicada en Supabase Auth y verifica el acceso del administrador y de los cuatro responsables. Crea un ticket de prueba para comprobar la clasificación desde el despliegue.
 
 ### Trasladar los correos ya clasificados
@@ -112,12 +112,13 @@ Restaura en una transacción. Inserta cada fila con su `source_id` original y co
 
 ```sh
 npm run typecheck
+npm test
 npm run build
 npm run import:emails -- --check
 ```
 
 En esta copia se importaron y clasificaron los 50 correos con Qwen3 14B. La segunda ejecución encontró los mismos 50 tickets ya clasificados. Se cotejaron los campos del correo y las fechas con el archivo original. Al iniciar sesión, administración vio 50, Lucía vio 20, Marc vio 12, Irene vio 8 y Dani vio 10. Estos recuentos describen la distribución de este modelo.
 
-En PostgreSQL se probaron dos importaciones simultáneas del mismo correo, dos clasificaciones concurrentes y un cambio de estado solicitado por el responsable anterior mientras se corregía la categoría. Las rutas de error del proveedor y de salida inválida se comprobaron con respuestas simuladas.
+En PostgreSQL se probaron dos importaciones simultáneas del mismo correo, dos clasificaciones concurrentes y un cambio de estado solicitado por el responsable anterior mientras se corregía la categoría. La [prueba de clasificación](tests/classification.test.ts) simula las respuestas HTTP de Groq y Supabase. Comprueba el destino de la llamada, los errores 403 y 429, una confianza fuera de rango y el reintento sin duplicados. Se puede ejecutar sin claves.
 
 Los filtros y el kanban se actualizan después de cada operación y al recargar la página. La primera versión deja fuera las notificaciones en tiempo real y un panel de precisión del modelo. Con etiquetas de referencia se podrían medir los aciertos por categoría y evaluar por separado los correos ambiguos y multilingües. Para un volumen mayor, movería los filtros y la paginación de pantalla al servidor.

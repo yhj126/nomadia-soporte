@@ -110,6 +110,8 @@ body { margin: 0; }
 .card-sender { overflow-wrap: anywhere; }
 .column-empty { text-align: center; color: var(--subtle); font-size: 13px; padding: 30px 0; }
 .desk-notice { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-bottom: 18px; padding: 10px 15px; border-radius: 9px; color: #305924; background: #e3efda; }
+.desk-notice[role="alert"] { color: #70430d; background: #fff3da; border: 1px solid #e6ca97; }
+.desk-notice .quiet-button { display: block; padding: 4px 0; color: inherit; }
 .square-button { width: 32px; height: 32px; flex-shrink: 0; font-size: 22px!important; line-height: 1; }
 .desk-modal { width: min(610px, calc(100vw - 28px)); max-height: calc(100dvh - 44px); padding: 0; overflow: auto; border: 1px solid var(--rule); border-radius: 15px; color: var(--ink); background: white; box-shadow: 0 20px 70px #112a2138; }
 .desk-modal::backdrop { background: #132d25a6; }

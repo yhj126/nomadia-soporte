@@ -30,4 +30,8 @@ export type Ticket = {
   reason: string | null;
 };
 
-export type ActionResult = { ok: boolean; message: string };
+export type ActionResult = {
+  ok: boolean;
+  message: string;
+  pendingTicketId?: string;
+};

@@ -34,7 +34,7 @@ export async function signOut() {
 
 async function mutate(
   adminOnly: boolean,
-  run: (session: NonNullable<Awaited<ReturnType<typeof loadSession>>>) => Promise<string>,
+  run: (session: NonNullable<Awaited<ReturnType<typeof loadSession>>>) => Promise<ActionResult>,
 ): Promise<ActionResult> {
   try {
     const session = await loadSession();
@@ -42,9 +42,9 @@ async function mutate(
     if (adminOnly && session.viewer.role !== "admin") {
       return { ok: false, message: "Esta acción requiere permisos de administración." };
     }
-    const message = await run(session);
+    const result = await run(session);
     revalidatePath("/");
-    return { ok: true, message };
+    return result;
   } catch (error) {
     if (error instanceof z.ZodError) return { ok: false, message: "Revisa los campos del formulario." };
     // El servidor registra la clase del fallo, sin el correo ni la respuesta del proveedor.
@@ -70,17 +70,20 @@ export async function createTicket(form: FormData): Promise<ActionResult> {
       body: form.get("body"),
     });
     const result = await createManualTicket(serviceClient(), { ...email, from_name: email.from_name || email.from_email });
-    return result.state === "unclassified"
-      ? "Ticket guardado sin clasificar. Puedes reintentarlo desde su detalle."
-      : "Ticket creado y asignado.";
+    if (result.state === "unclassified") {
+      return { ok: false, pendingTicketId: result.id, message: `Ticket guardado sin clasificar. ${result.issue}` };
+    }
+    return { ok: true, message: "Ticket creado y asignado." };
   });
 }
 
 export async function retryTicket(form: FormData): Promise<ActionResult> {
   return mutate(true, async () => {
     const result = await retryClassification(serviceClient(), z.uuid().parse(form.get("id")));
-    if (result.state === "unclassified") return "La clasificación sigue pendiente. Comprueba la configuración del modelo antes de reintentar.";
-    return result.state === "already_classified" ? "El ticket ya estaba clasificado." : "Ticket clasificado y asignado.";
+    if (result.state === "unclassified") {
+      return { ok: false, message: `El ticket sigue sin clasificar. ${result.issue}` };
+    }
+    return { ok: true, message: result.state === "already_classified" ? "El ticket ya estaba clasificado." : "Ticket clasificado y asignado." };
   });
 }
 
@@ -91,7 +94,7 @@ export async function correctCategory(form: FormData): Promise<ActionResult> {
       p_category_id: z.enum(["reservas", "facturacion", "destino", "tecnico"]).parse(form.get("category_id")),
     });
     if (error) throw error;
-    return "Categoría y responsable actualizados.";
+    return { ok: true, message: "Categoría y responsable actualizados." };
   });
 }
 
@@ -102,6 +105,6 @@ export async function changeStatus(form: FormData): Promise<ActionResult> {
       p_status: z.enum(statuses).parse(form.get("status")),
     });
     if (error) throw error;
-    return "Estado actualizado.";
+    return { ok: true, message: "Estado actualizado." };
   });
 }

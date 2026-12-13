@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signOut } from "../app/actions";
-import { statuses, type Category, type Profile, type Status, type Ticket } from "../lib/types";
+import { statuses, type ActionResult, type Category, type Profile, type Status, type Ticket } from "../lib/types";
 import { NewTicket, receivedDate, StatusPill, statusLabels, TicketDetail } from "./ticket-dialog";
 
 type Props = { tickets: Ticket[]; categories: Category[]; profiles: Profile[]; viewer: Profile };
@@ -128,11 +128,16 @@ function OwnerBoard({ tickets, onOpen }: { tickets: Ticket[]; onOpen: (id: strin
 export function Dashboard({ tickets, categories, profiles, viewer }: Props) {
   const [opened, setOpened] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<ActionResult | null>(null);
   const isAdmin = viewer.role === "admin";
   const visible = tickets.filter((ticket) => isAdmin || ticket.owner_id === viewer.id)
     .sort((a, b) => Date.parse(b.received_at) - Date.parse(a.received_at) || a.id.localeCompare(b.id));
   const selected = visible.find((ticket) => ticket.id === opened);
+  const pendingId = notice?.pendingTicketId;
+  function openTicket(id: string) {
+    if (pendingId === id) setNotice(null);
+    setOpened(id);
+  }
   return <div className="desk">
     <a className="skip-link" href="#desk-content">Ir al contenido</a>
     <header className="desk-header">
@@ -151,12 +156,18 @@ export function Dashboard({ tickets, categories, profiles, viewer }: Props) {
         <div><h1>{isAdmin ? "Bandeja de tickets" : "Mi tablero"}</h1>
           <p>{isAdmin ? `${visible.length} recibidos · ${visible.filter((ticket) => !ticket.category_id).length} sin clasificar` : `${visible.length} ${visible.length === 1 ? "ticket asignado" : "tickets asignados"}`}</p>
         </div>
-        {isAdmin && <button className="desk-button primary" onClick={() => {setNotice(""); setCreating(true);}}><span aria-hidden="true">+</span> Crear ticket</button>}
+        {isAdmin && <button className="desk-button primary" onClick={() => {setNotice(null); setCreating(true);}}><span aria-hidden="true">+</span> Crear ticket</button>}
       </div>
-      {notice && <div className="desk-notice" role="status">{notice}<button className="square-button" aria-label="Descartar aviso" onClick={() => setNotice("")}>×</button></div>}
-      {isAdmin ? <AdminInbox tickets={visible} categories={categories} profiles={profiles} onOpen={setOpened} /> : <OwnerBoard tickets={visible} onOpen={setOpened} />}
+      {notice && <div className="desk-notice" role={notice.ok ? "status" : "alert"}>
+        <div>
+          {notice.message}
+          {pendingId && <button className="quiet-button" onClick={() => openTicket(pendingId)}>Abrir ticket para reintentar</button>}
+        </div>
+        <button className="square-button" aria-label="Descartar aviso" onClick={() => setNotice(null)}>×</button>
+      </div>}
+      {isAdmin ? <AdminInbox tickets={visible} categories={categories} profiles={profiles} onOpen={openTicket} /> : <OwnerBoard tickets={visible} onOpen={openTicket} />}
     </main>
     {selected && <TicketDetail key={selected.id} ticket={selected} categories={categories} owner={profiles.find((person) => person.id === selected.owner_id)} isAdmin={isAdmin} onClose={() => setOpened(null)} />}
-    {isAdmin && creating && <NewTicket onClose={() => setCreating(false)} onCreated={(message) => { setCreating(false); setNotice(message); }} />}
+    {isAdmin && creating && <NewTicket onClose={() => setCreating(false)} onCreated={(result) => { setCreating(false); setNotice(result); }} />}
   </div>;
 }

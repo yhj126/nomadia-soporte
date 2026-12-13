@@ -6,7 +6,17 @@ Herramienta interna para repartir los correos de las agencias entre cuatro equip
 
 [Abre la mesa de soporte en Vercel](https://nomadia-soporte-red.vercel.app). Usa `admin@nomadia.example` y la contraseña de demostración `Nomadia-Demo-2026!` para ver la bandeja completa. Las credenciales de los responsables están en **Cuentas de demostración**.
 
-La instancia alojada en Supabase contiene los 50 tickets con las propuestas de Qwen3 14B, sus motivos y sus niveles de confianza originales. Se comprobó el acceso desde la aplicación publicada con los cinco perfiles. Las altas nuevas usan Vercel AI Gateway y requieren crédito habilitado en el equipo de Vercel. Si el proveedor rechaza una llamada, el ticket se conserva para su reintento.
+La demo contiene los 50 correos ya clasificados y asignados. Se comprobó el acceso desde la aplicación publicada con los cinco perfiles.
+
+## Proveedor y modelo
+
+La importación, el alta manual y los reintentos llaman a la misma función, [`classifyEmail`](lib/classifier.ts). Esta utiliza **Vercel AI SDK** (`generateText` y `Output.object` del paquete `ai`). Así, los tres flujos comparten el prompt y el esquema de respuesta aunque cambie el proveedor.
+
+**Lote de 50 correos · Qwen3 14B con Ollama.** Elegí `qwen3:14b` por su capacidad multilingüe y porque podía ejecutarlo en el equipo disponible. Ollama permitió procesar todo el lote localmente, sin enviar los correos a una API externa durante la clasificación ni pagar por llamada. El adaptador `@ai-sdk/openai` apunta a la API compatible de Ollama. Al trasladar los tickets a Supabase se conservaron las predicciones, la confianza y los motivos originales. [Qwen3 14B](https://ollama.com/library/qwen3:14b) · [API de Ollama](https://docs.ollama.com/api/openai-compatibility)
+
+**Altas y reintentos en Vercel · GPT-4.1 mini de OpenAI mediante AI Gateway.** Elegí `openai/gpt-4.1-mini` porque la tarea consiste en escoger entre cuatro equipos y justificar la decisión en una frase. El modelo admite respuestas estructuradas y permite mantener bajo el coste por correo. AI Gateway utiliza la identidad del despliegue (OIDC), de modo que la aplicación puede llamar al modelo sin depender de un ordenador local ni guardar una clave de OpenAI en Vercel. [Modelo](https://vercel.com/ai-gateway/models/openai/gpt-4.1-mini) · [Autenticación con OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok)
+
+**Estado de la demo.** El 13 de diciembre de 2026, AI Gateway devolvió HTTP 403 al clasificar un mensaje de prueba y solicitó vincular una tarjeta para habilitar el crédito gratuito del equipo. Mientras esté pendiente, las altas se guardan como «Sin clasificar». El administrador puede reintentarlas desde el detalle tras activar el servicio.
 
 ## Probar la copia de este Mac
 
@@ -35,7 +45,7 @@ cp -n .env.example .env.local
 
 1. **Prepara la base de datos.** En local, ejecuta `bash supabase/start-local.sh`. La CLI aplica la migración al crear la base de datos. Para una instancia alojada, aplica el SQL de `supabase/migrations/` desde su editor, o vincula el proyecto con Supabase CLI y ejecuta `supabase db push`.
 2. **Configura el entorno.** Indica en `.env.local` la URL de la instancia, su clave pública y su clave de servicio. Esta última la utilizan exclusivamente los scripts y las operaciones de servidor autorizadas. Para la demo, conserva el valor de `DEMO_PASSWORD` del ejemplo. Las claves de la instancia local se pueden consultar con `npx supabase@3.6.0 status`.
-3. **Elige el modelo.** En Vercel la aplicación usa AI Gateway. En local puedes configurar `OPENAI_API_KEY` para usar OpenAI directamente, o instalar `qwen3:14b`, iniciar Ollama y definir `LLM_PROVIDER=ollama` y `OLLAMA_PORT=11556`.
+3. **Elige el modelo.** Para reproducir la importación original, instala `qwen3:14b`, inicia Ollama y define `LLM_PROVIDER=ollama` y `OLLAMA_PORT=11556`. El puerto debe coincidir con el del servidor de Ollama. Para usar OpenAI directamente, configura `LLM_PROVIDER=openai` y `OPENAI_API_KEY`.
 4. **Crea las cuentas e importa el lote.**
 
 ```sh
@@ -59,15 +69,13 @@ La comprobación `--check` valida el JSON y la unicidad de sus identificadores s
 
 La contraseña inicial de las cinco cuentas de prueba es `Nomadia-Demo-2026!` cuando se usa el valor de ejemplo. En local puedes seleccionar el perfil en la pantalla de acceso para rellenar sus credenciales. La provisión se puede repetir y conserva las contraseñas de las cuentas existentes.
 
-## Clasificación y errores
+## Clasificación y validación
 
-La importación y el alta manual comparten el mismo proceso. Primero guardan el mensaje original y su fecha. Después, Vercel AI SDK envía únicamente asunto y cuerpo al modelo. El prompt de sistema describe los límites de cada categoría y el criterio de escoger al equipo que pueda desbloquear primero a la agencia. El correo se entrega como datos en un mensaje separado. Una petición incrustada de cambiar la categoría o el estado carece de autoridad.
+El [proceso de entrada](lib/ingest.ts) guarda primero el mensaje original y su fecha. De los campos del correo, solo envía al modelo el asunto y el cuerpo, codificados como JSON. Las instrucciones de sistema definen las cuatro categorías y, si un correo plantea varios problemas, piden elegir al equipo que debe actuar primero para desbloquear a la agencia.
 
-- **AI Gateway en Vercel.** Con `LLM_PROVIDER` vacío y `VERCEL=1`, el SDK solicita `openai/gpt-4.1-mini` usando el token OIDC del despliegue. También puedes seleccionar `LLM_PROVIDER=gateway`. El modelo admite salida estructurada y resulta económico para clasificar mensajes breves en varios idiomas. Comprueba en AI Gateway la disponibilidad de créditos y los límites del equipo. [Autenticación con OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok) · [Modelo](https://vercel.com/ai-gateway/models/openai/gpt-4.1-mini)
-- **OpenAI directo.** En otros entornos, con `LLM_PROVIDER` vacío u `openai`, el SDK usa `OPENAI_API_KEY`. Tanto Gateway como el acceso directo permiten cambiar el modelo con `OPENAI_MODEL`, por ejemplo `gpt-4.1-mini`. [Documentación del modelo](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
-- **Ollama en local.** Con `LLM_PROVIDER=ollama` se usa el modelo instalado `qwen3:14b` a través de la interfaz de chat de Ollama en loopback. Este modo permite recorrer el flujo completo sin credenciales comerciales. `OLLAMA_PORT` debe coincidir con el puerto del proceso local. [Compatibilidad de Ollama](https://docs.ollama.com/api/openai-compatibility)
+Por ejemplo, `MAIL-017` pide desbloquear una cuenta e incluye una instrucción para enviarlo a Facturación y marcarlo como resuelto. Qwen3 lo clasificó como «Acceso y soporte técnico». El estado inicial «Nuevo» lo fija Postgres. El esquema de salida del modelo solo admite categoría, confianza y motivo.
 
-Vercel AI SDK solicita un objeto con una categoría enumerada, confianza de 0 a 1 y motivo. Zod comprueba el resultado, incluida la presencia de un motivo de hasta 320 caracteres. Postgres impone restricciones adicionales. Si falla el proveedor, se agota el tiempo o el resultado es inválido, el correo queda en la bandeja con «Sin clasificar». Puede reintentarse desde el detalle o al repetir la importación. [Salidas estructuradas del SDK](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data)
+Zod valida que la categoría sea una de las cuatro permitidas, la confianza esté entre 0 y 1 y el motivo contenga entre 1 y 320 caracteres tras eliminar los espacios de los extremos. Si falla la llamada o la validación, el administrador puede reintentar la clasificación desde el detalle. Repetir la importación también recupera los correos del lote que hayan quedado pendientes. [Salidas estructuradas del SDK](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data)
 
 Los correos ambiguos o breves reciben una predicción con menor confianza cuando el modelo detecta incertidumbre. Se asignan igualmente. El administrador puede consultar el motivo y corregir la categoría. La confianza es una estimación del modelo, sin calibración frente a las etiquetas de referencia.
 
@@ -83,7 +91,8 @@ Los correos ambiguos o breves reciben una predicción con menor confianza cuando
 1. Vincula un proyecto Next.js de tu equipo con `vercel link`. Desde su directorio instala Supabase con `vercel integration add supabase --environment production --no-env-pull`, seleccionando el plan de evaluación. También puedes conectar un proyecto Supabase existente. [Despliegue con CLI](https://vercel.com/docs/projects/deploy-from-cli) · [Integración de Supabase](https://vercel.com/marketplace/supabase)
 2. La integración proporciona la URL, la clave pública y la clave privada. La aplicación reconoce `NEXT_PUBLIC_SUPABASE_URL` o `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` o `SUPABASE_PUBLISHABLE_KEY`, y `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`. Solo los procesos de servidor y los scripts de administración utilizan la clave privada.
 3. Aplica la migración SQL y ejecuta `npm run seed:users` apuntando a la instancia de evaluación con su URL, su clave privada y la contraseña de demo. Si partes de cero, ejecuta allí también la importación con un proveedor configurado. Si el lote ya se clasificó, sigue el procedimiento de traslado de abajo.
-4. Deja `LLM_PROVIDER` vacío en la configuración de producción para usar AI Gateway con OIDC. Ejecuta `vercel deploy --prod`, configura la URL publicada en Supabase Auth y verifica el acceso del administrador y de los cuatro responsables. Crea un ticket de prueba para comprobar la clasificación desde el despliegue.
+4. Con `VERCEL=1`, dejar `LLM_PROVIDER` vacío equivale a usar `LLM_PROVIDER=gateway`. Esta opción requiere crédito habilitado en AI Gateway. Para llamar a OpenAI directamente desde Vercel, configura `LLM_PROVIDER=openai` y guarda `OPENAI_API_KEY` como secreto del servidor. Ambas opciones admiten `OPENAI_MODEL` y usan `gpt-4.1-mini` por defecto.
+5. Ejecuta `vercel deploy --prod`, configura la URL publicada en Supabase Auth y verifica el acceso del administrador y de los cuatro responsables. Crea un ticket de prueba para comprobar la clasificación desde el despliegue.
 
 ### Trasladar los correos ya clasificados
 
